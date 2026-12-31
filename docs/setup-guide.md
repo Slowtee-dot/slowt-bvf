@@ -22,6 +22,10 @@ Create a dedicated Android release keystore outside the repository. Base64-encod
 
 Deploy the backend over HTTPS and configure the GitHub Actions repository variable `PRODUCTION_API_URL` to its base URL (for example `https://api.example.com`). Tagged release builds fail closed if this variable is missing or not HTTPS. Keep fixture-source credentials on the backend, not in the Android app.
 
+## Render test deployment
+
+The root `render.yaml` is a no-cost test blueprint for the API and PostgreSQL. Connect the repository to Render and deploy the blueprint, then confirm the service health check at `/health`. Free instances can sleep, have limited resources, and the free database is temporary; this setup is not production-grade and can lose data when the free database expires. Do not put real user data into it. For production, select paid persistent database/service plans, back up the database, set `PRODUCTION_API_URL` to the resulting HTTPS URL, and set authorized feed credentials only if you have a provider agreement.
+
 ## Import confirmed fixtures
 
 Use the header-only `docs/fixtures-template.csv`, fill it with confirmed source data, and select it from the app's Upload screen after signing in. The import validates the entire file before writing, rejects invalid rows atomically, and records the source as `confirmed_csv_import`. Do not fill the template with guessed fixtures or results.

@@ -26,6 +26,8 @@ JWT_SECRET='use-a-long-random-secret' python -m app
 
 Android emulator default API address is `http://10.0.2.2:8000`; configure `API_BASE_URL` in `android/local.properties` for another host. Create an account in Settings to save confirmed fixtures, request predictions, and view personal history.
 
+`render.yaml` is an optional **test-only** Render blueprint. Free resources are temporary and not suitable for production data.
+
 ## Data sourcing
 
 Set `AUTHORIZED_FEED_URL` only to a data source you are authorized to access, with optional `AUTHORIZED_FEED_TOKEN`. The expected response shape and restrictions are in [API documentation](docs/api-documentation.md). If no feed is configured, synchronization reports `not_configured` and makes no external request. The Android worker and backend scheduler retry only the configured endpoint at a minimum 15-minute interval.

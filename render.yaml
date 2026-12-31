@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: slowt-bvf-api
+    runtime: docker
+    region: frankfurt
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: slowt-bvf-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SYNC_INTERVAL_SECONDS
+        value: "900"
+      - key: AUTHORIZED_FEED_URL
+        sync: false
+      - key: AUTHORIZED_FEED_TOKEN
+        sync: false
+
+databases:
+  - name: slowt-bvf-db
+    databaseName: slowtbvf
+    user: slowtbvf
+    region: frankfurt
+    plan: free
