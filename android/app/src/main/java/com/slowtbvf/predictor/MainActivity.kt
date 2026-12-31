@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -59,6 +61,7 @@ fun SlowtApp() {
     var status by remember { mutableStateOf("Connecting to backend…") }
     var ocrText by remember { mutableStateOf("") }
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
+    var csvUri by remember { mutableStateOf<Uri?>(null) }
     var leagueInput by remember { mutableStateOf("") }
     var homeInput by remember { mutableStateOf("") }
     var awayInput by remember { mutableStateOf("") }
@@ -105,6 +108,9 @@ fun SlowtApp() {
                 .addOnFailureListener { status = "Camera OCR failed: ${it.localizedMessage}" }
         }
     }
+    val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        csvUri = uri
+    }
     LaunchedEffect(Unit) { refresh() }
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -150,49 +156,69 @@ fun SlowtApp() {
                         }
                     }
                     "Upload" -> {
-                        Text("Choose a screenshot. On-device OCR never saves or invents fixtures.")
-                        Button(onClick = { imagePicker.launch("image/*") }) { Text("Choose screenshot") }
-                        Button(onClick = { camera.launch(null) }) { Text("Capture with camera") }
-                        Button(onClick = {
-                            val uri = pickedUri
-                            scope.launch {
-                                status = try {
-                                    if (uri == null) error("Choose a gallery image before uploading")
-                                    if (token.isBlank()) error("Sign in under Settings before upload")
-                                    uploadScreenshot(apiBase, uri, context.contentResolver, token)
-                                } catch (e: Exception) { "Upload failed: ${e.message}" }
-                            }
-                        }) { Text("Upload selected image") }
-                        OutlinedTextField(value = ocrText, onValueChange = { ocrText = it },
-                            modifier = Modifier.fillMaxWidth().weight(1f), label = { Text("Review and correct recognized text") })
-                        Button(onClick = {
-                            scope.launch {
-                                status = try {
-                                    apiRequest(apiBase, "/api/ocr/extract", "POST",
-                                        JSONObject().put("text", ocrText).toString())
-                                } catch (e: Exception) { "OCR parse failed: ${e.message}" }
-                            }
-                        }) { Text("Extract candidate fixtures") }
-                        Text(status, style = MaterialTheme.typography.bodySmall)
-                        Text("Confirmed fixture import", color = Gold)
-                        OutlinedTextField(leagueInput, { leagueInput = it }, label = { Text("League") })
-                        OutlinedTextField(homeInput, { homeInput = it }, label = { Text("Home team") })
-                        OutlinedTextField(awayInput, { awayInput = it }, label = { Text("Away team") })
-                        OutlinedTextField(kickoffInput, { kickoffInput = it },
-                            label = { Text("Kickoff ISO-8601 with offset, e.g. 2026-04-15T20:30:00+01:00") })
-                        Button(onClick = {
-                            scope.launch {
-                                status = try {
-                                    if (token.isBlank()) error("Sign in under Settings before saving")
-                                    val id = UUID.randomUUID().toString()
-                                    apiRequest(apiBase, "/api/fixtures", "POST", JSONObject()
-                                        .put("id", id).put("league", leagueInput).put("home_team", homeInput)
-                                        .put("away_team", awayInput).put("kickoff", kickoffInput)
-                                        .put("source", if (pickedUri == null) "manual" else "user_screenshot").toString(), token)
-                                    "Fixture $id saved after your confirmation."
-                                } catch (e: Exception) { "Fixture not saved: ${e.message}" }
-                            }
-                        }) { Text("Save confirmed fixture") }
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("Choose a screenshot. On-device OCR never saves or invents fixtures.")
+                            Button(onClick = { imagePicker.launch("image/*") }) { Text("Choose screenshot") }
+                            Button(onClick = { camera.launch(null) }) { Text("Capture with camera") }
+                            Button(onClick = {
+                                val uri = pickedUri
+                                scope.launch {
+                                    status = try {
+                                        if (uri == null) error("Choose a gallery image before uploading")
+                                        if (token.isBlank()) error("Sign in under Settings before upload")
+                                        uploadScreenshot(apiBase, uri, context.contentResolver, token)
+                                    } catch (e: Exception) { "Upload failed: ${e.message}" }
+                                }
+                            }) { Text("Upload selected image") }
+                            OutlinedTextField(value = ocrText, onValueChange = { ocrText = it },
+                                modifier = Modifier.fillMaxWidth(), minLines = 3,
+                                label = { Text("Review and correct recognized text") })
+                            Button(onClick = {
+                                scope.launch {
+                                    status = try {
+                                        apiRequest(apiBase, "/api/ocr/extract", "POST",
+                                            JSONObject().put("text", ocrText).toString())
+                                    } catch (e: Exception) { "OCR parse failed: ${e.message}" }
+                                }
+                            }) { Text("Extract candidate fixtures") }
+                            Text(status, style = MaterialTheme.typography.bodySmall)
+                            Text("Import confirmed fixture CSV", color = Gold)
+                            Text("Required columns: fixture_id, league, home_team, away_team, kickoff. Times must include an offset.")
+                            Button(onClick = {
+                                csvPicker.launch(arrayOf("text/csv", "text/comma-separated-values", "application/vnd.ms-excel"))
+                            }) { Text(if (csvUri == null) "Choose CSV file" else "Choose another CSV") }
+                            Button(onClick = {
+                                scope.launch {
+                                    status = try {
+                                        val uri = csvUri ?: error("Choose a CSV file first")
+                                        if (token.isBlank()) error("Sign in under Settings before importing")
+                                        uploadFixtureCsv(apiBase, uri, context.contentResolver, token)
+                                    } catch (e: Exception) { "CSV import failed: ${e.message}" }
+                                }
+                            }) { Text("Import confirmed fixtures") }
+                            Text("Or enter one confirmed fixture", color = Gold)
+                            OutlinedTextField(leagueInput, { leagueInput = it }, label = { Text("League") })
+                            OutlinedTextField(homeInput, { homeInput = it }, label = { Text("Home team") })
+                            OutlinedTextField(awayInput, { awayInput = it }, label = { Text("Away team") })
+                            OutlinedTextField(kickoffInput, { kickoffInput = it },
+                                label = { Text("Kickoff ISO-8601 with offset, e.g. 2026-04-15T20:30:00+01:00") })
+                            Button(onClick = {
+                                scope.launch {
+                                    status = try {
+                                        if (token.isBlank()) error("Sign in under Settings before saving")
+                                        val id = UUID.randomUUID().toString()
+                                        apiRequest(apiBase, "/api/fixtures", "POST", JSONObject()
+                                            .put("id", id).put("league", leagueInput).put("home_team", homeInput)
+                                            .put("away_team", awayInput).put("kickoff", kickoffInput)
+                                            .put("source", if (pickedUri == null) "manual" else "user_screenshot").toString(), token)
+                                        "Fixture $id saved after your confirmation."
+                                    } catch (e: Exception) { "Fixture not saved: ${e.message}" }
+                                }
+                            }) { Text("Save confirmed fixture") }
+                        }
                     }
                     "History" -> {
                         var result by remember { mutableStateOf("Sign in under Settings to view your history.") }
@@ -280,6 +306,32 @@ private suspend fun uploadScreenshot(base: String, uri: Uri, resolver: ContentRe
         try {
             connection.outputStream.use { out ->
                 out.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"screenshot\"\r\nContent-Type: $mime\r\n\r\n".toByteArray())
+                out.write(bytes)
+                out.write("\r\n--$boundary--\r\n".toByteArray())
+            }
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val response = stream.bufferedReader().use { it.readText() }
+            if (connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}: $response")
+            response
+        } finally { connection.disconnect() }
+    }
+
+private suspend fun uploadFixtureCsv(base: String, uri: Uri, resolver: ContentResolver, token: String): String =
+    withContext(Dispatchers.IO) {
+        val boundary = "SlowtCsvBoundary${System.currentTimeMillis()}"
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Unable to read selected CSV")
+        if (bytes.size > 5_000_000) error("CSV exceeds the 5 MB limit")
+        val connection = (URL(base.trimEnd('/') + "/api/fixtures/import").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 8000
+            readTimeout = 20000
+            doOutput = true
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        }
+        try {
+            connection.outputStream.use { out ->
+                out.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"fixtures.csv\"\r\nContent-Type: text/csv\r\n\r\n".toByteArray())
                 out.write(bytes)
                 out.write("\r\n--$boundary--\r\n".toByteArray())
             }

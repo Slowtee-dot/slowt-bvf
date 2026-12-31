@@ -14,6 +14,7 @@ Base URL defaults to `http://localhost:8000`. Interactive OpenAPI docs are serve
 | GET | `/api/fixtures`, `/api/matches/upcoming` | Upcoming fixtures; includes original source, UTC kickoff, Lagos kickoff, and update time |
 | GET | `/api/leagues` | Known leagues |
 | POST | `/api/fixtures` | Authenticated manual/confirmed import; requires ID, league, teams, timezone-aware kickoff |
+| POST | `/api/fixtures/import` | Authenticated atomic CSV import; accepts up to 5 MB / 5,000 rows |
 | POST | `/api/screenshot/upload` | Authenticated JPEG/PNG/WebP upload, max 10 MB; stores digest and metadata |
 | POST | `/api/ocr/extract` | Parse editable text produced by client OCR into untrusted candidate lines |
 | POST | `/api/predictions/generate?fixture_id=...` | Authenticated Poisson/Dixon–Coles ensemble result; stores prediction |
@@ -42,6 +43,10 @@ The configured endpoint must be authorized and return JSON shaped like:
 ```
 
 Kickoff timestamps must include an explicit offset. Stable provider IDs prevent duplicate fixtures. Results are optional non-negative scores. The adapter never assumes this is SportyBet's schema and no endpoint is preconfigured.
+
+## Confirmed fixture CSV import
+
+Use the header-only [`fixtures-template.csv`](fixtures-template.csv). Required columns are `fixture_id`, `league`, `home_team`, `away_team`, and `kickoff`; optional `home_goals` and `away_goals` must either both be blank or both contain non-negative scores. Kickoffs must include a timezone offset (for example `2030-04-15T20:30:00+01:00`). Every row is validated before any write; an invalid row rejects the entire file. IDs are the data provider's stable IDs when available, otherwise use unique IDs from the confirmed source. Re-importing an ID updates that fixture rather than creating a duplicate. Imported rows are labeled `confirmed_csv_import`, not SportyBet.
 
 ## Prediction interpretation
 

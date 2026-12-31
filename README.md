@@ -32,9 +32,11 @@ Set `AUTHORIZED_FEED_URL` only to a data source you are authorized to access, wi
 
 Gallery screenshots are OCR-processed on-device by ML Kit. The upload endpoint stores an authenticated image hash and metadata; extracted text is user-correctable, and fixture candidates require review before manual save. OCR is not treated as authoritative data.
 
+Confirmed fixtures can also be imported from CSV using the header-only [fixture template](docs/fixtures-template.csv); no fixture rows are prefilled or fabricated.
+
 ## Releases
 
-The Android workflow builds debug APKs on pushes and pull requests. A signed release is published only on a version tag and only when signing secrets are present. Configure `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` in repository Actions secrets. See [installation](docs/installation.md).
+The Android workflow builds debug APKs on pushes and pull requests. A signed release is published only on a version tag and only when signing secrets and an HTTPS backend URL are configured. Set `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` as repository Actions secrets, and `PRODUCTION_API_URL` as a repository variable. See [installation](docs/installation.md).
 
 **Installable test APK:** [Download slowt-bvf-debug.apk](https://github.com/Slowtee-dot/slowt-bvf/releases/download/v0.1.0-debug/slowt-bvf-debug.apk). This is signed with the CI debug key and is not a production release; configure a reachable backend in Settings.
 

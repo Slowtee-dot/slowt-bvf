@@ -19,3 +19,9 @@ Only configure a documented feed for which you have access rights. Set `AUTHORIZ
 ## GitHub APK signing
 
 Create a dedicated Android release keystore outside the repository. Base64-encode its keystore file and add it as `ANDROID_KEYSTORE_BASE64`; add the keystore password, key alias, and key password as the other `ANDROID_*` Actions secrets. Never commit keystores or credentials. Push a version tag such as `v1.0.0` to trigger signed APK publication. Without these secrets, CI still emits debug and unsigned release build artifacts but does not publish an installable release asset.
+
+Deploy the backend over HTTPS and configure the GitHub Actions repository variable `PRODUCTION_API_URL` to its base URL (for example `https://api.example.com`). Tagged release builds fail closed if this variable is missing or not HTTPS. Keep fixture-source credentials on the backend, not in the Android app.
+
+## Import confirmed fixtures
+
+Use the header-only `docs/fixtures-template.csv`, fill it with confirmed source data, and select it from the app's Upload screen after signing in. The import validates the entire file before writing, rejects invalid rows atomically, and records the source as `confirmed_csv_import`. Do not fill the template with guessed fixtures or results.

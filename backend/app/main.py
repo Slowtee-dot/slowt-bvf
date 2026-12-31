@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 import httpx
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, ValidationError, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -21,6 +21,7 @@ from .database import (DataSource, Fixture, HistoricalResult, League, ModelPerfo
                        Prediction, PredictionMarket, SessionLocal, SyncLog, Team, Upload,
                        User, get_db, init_db)
 from .integrations import AuthorizedFeed
+from .fixture_import import parse_fixture_csv
 from .ocr import extract_fixture_candidates
 from .predictions import brier_score, ensemble_probabilities, expected_goals, log_loss, market_probabilities
 
@@ -78,6 +79,12 @@ class FixtureInput(BaseModel):
         if value.tzinfo is None:
             raise ValueError("kickoff must include a timezone")
         return value.astimezone(timezone.utc)
+
+    @model_validator(mode="after")
+    def require_complete_result(self):
+        if (self.home_goals is None) != (self.away_goals is None):
+            raise ValueError("home_goals and away_goals must both be provided or both be empty")
+        return self
 
 
 class ExtractText(BaseModel):
@@ -193,6 +200,50 @@ def add_fixture(body: FixtureInput, db: Session = Depends(get_db),
     added = _store_fixture(db, item)
     db.commit()
     return {"id": body.id, "created": added}
+
+
+@app.post("/api/fixtures/import")
+async def import_fixtures(file: UploadFile = File(...), db: Session = Depends(get_db),
+                         user_id: int = Depends(require_user)):
+    try:
+        content = await file.read(5_000_001)
+        rows = parse_fixture_csv(content)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    validated = []
+    errors = []
+    seen_ids = set()
+    for line, row in rows:
+        try:
+            fixture = FixtureInput.model_validate(row)
+            if fixture.id in seen_ids:
+                errors.append({"line": line, "error": f"duplicate fixture_id in file: {fixture.id}"})
+            else:
+                seen_ids.add(fixture.id)
+                validated.append(fixture.model_dump())
+        except ValidationError as exc:
+            errors.append({"line": line, "errors": [
+                {"field": ".".join(str(part) for part in item["loc"]), "message": item["msg"]}
+                for item in exc.errors(include_url=False)
+            ]})
+    if errors:
+        raise HTTPException(status_code=422, detail={"invalid_rows": errors})
+
+    created = updated = 0
+    try:
+        for item in validated:
+            if _store_fixture(db, item):
+                created += 1
+            else:
+                updated += 1
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Fixture CSV import failed")
+        raise HTTPException(status_code=409, detail="Fixture import was rolled back") from exc
+    return {"rows_imported": len(validated), "fixtures_created": created,
+            "fixtures_updated": updated, "source": "confirmed_csv_import"}
 
 
 @app.post("/api/predictions/generate")

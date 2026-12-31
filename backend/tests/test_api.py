@@ -45,6 +45,27 @@ def test_authenticated_fixture_prediction_history_and_ocr():
         assert extracted.json()["requires_user_confirmation"] is True
         assert extracted.json()["candidates"][0]["home_team"] == "Alpha"
 
+        csv_content = (
+            "fixture_id,league,home_team,away_team,kickoff,home_goals,away_goals\n"
+            "csv-fixture,CSV League,Gamma,Delta,2030-04-15T20:30:00+01:00,,\n"
+        )
+        imported = client.post("/api/fixtures/import", headers=headers,
+                               files={"file": ("fixtures.csv", csv_content, "text/csv")})
+        assert imported.status_code == 200
+        assert imported.json()["fixtures_created"] == 1
+        duplicate = client.post("/api/fixtures/import", headers=headers,
+                                files={"file": ("fixtures.csv", csv_content, "text/csv")})
+        assert duplicate.json()["fixtures_updated"] == 1
+
+        invalid_csv = (
+            "fixture_id,league,home_team,away_team,kickoff\n"
+            "bad,League,Home,Away,2030-04-15T20:30:00\n"
+        )
+        invalid = client.post("/api/fixtures/import", headers=headers,
+                              files={"file": ("bad.csv", invalid_csv, "text/csv")})
+        assert invalid.status_code == 422
+        assert invalid.json()["detail"]["invalid_rows"][0]["errors"][0]["field"] == "kickoff"
+
 
 def test_feed_sync_reports_unavailable_without_provider_configuration():
     os.environ["AUTHORIZED_FEED_URL"] = ""
