@@ -38,7 +38,7 @@ Confirmed fixtures can also be imported from CSV using the header-only [fixture 
 
 The Android workflow builds debug APKs on pushes and pull requests. A signed release is published only on a version tag and only when signing secrets and an HTTPS backend URL are configured. Set `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` as repository Actions secrets, and `PRODUCTION_API_URL` as a repository variable. See [installation](docs/installation.md).
 
-**Installable test APK:** [Download slowt-bvf-debug.apk](https://github.com/Slowtee-dot/slowt-bvf/releases/download/v0.1.0-debug/slowt-bvf-debug.apk). This is signed with the CI debug key and is not a production release; configure a reachable backend in Settings.
+**Installable test APK:** [Download slowt-bvf-debug.apk](https://github.com/Slowtee-dot/slowt-bvf/releases/download/v0.2.0-debug/slowt-bvf-debug.apk). This is signed with the CI debug key and is not a production release; configure a reachable backend in Settings.
 
 **Production APK:** [Download slowt-bvf-release.apk](https://github.com/Slowtee-dot/slowt-bvf/releases/latest/download/slowt-bvf-release.apk) after configuring signing secrets and publishing a successful signed version tag.
 
