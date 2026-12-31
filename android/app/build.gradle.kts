@@ -15,7 +15,6 @@ val releaseStoreFile = providers.gradleProperty("RELEASE_STORE_FILE").orNull
 android {
     namespace = "com.slowtbvf.predictor"
     compileSdk = 35
-    manifestPlaceholders["allowCleartext"] = "false"
     signingConfigs {
         if (releaseStoreFile != null) {
             create("release") {
@@ -32,6 +31,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        manifestPlaceholders["allowCleartext"] = "false"
         buildConfigField("String", "API_BASE_URL", "\"$configuredApi\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
