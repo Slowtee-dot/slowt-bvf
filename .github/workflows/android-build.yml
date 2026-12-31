@@ -1,0 +1,87 @@
+name: Android build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure release signing
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            cat >> android/gradle.properties <<EOF
+          RELEASE_STORE_FILE=$RUNNER_TEMP/release.keystore
+          RELEASE_STORE_PASSWORD=$STORE_PASSWORD
+          RELEASE_KEY_ALIAS=$KEY_ALIAS
+          RELEASE_KEY_PASSWORD=$KEY_PASSWORD
+          EOF
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build debug and release APKs
+        working-directory: android
+        run: |
+          chmod +x gradlew 2>/dev/null || true
+          gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon
+      - name: Name APK outputs
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/slowt-bvf-debug.apk
+          if [ -f android/app/build/outputs/apk/release/app-release-unsigned.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release-unsigned.apk dist/slowt-bvf-release.apk
+          else
+            cp android/app/build/outputs/apk/release/app-release.apk dist/slowt-bvf-release.apk
+          fi
+      - name: Verify signed release, checksum, and metadata
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk dist/slowt-bvf-release.apk
+          apksigner verify --verbose dist/slowt-bvf-release.apk
+          sha256sum dist/slowt-bvf-debug.apk dist/slowt-bvf-release.apk > dist/SHA256SUMS.txt
+      - name: Checksum unsigned build artifacts
+        if: steps.signing.outputs.signed != 'true'
+        run: sha256sum dist/slowt-bvf-debug.apk dist/slowt-bvf-release.apk > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slowt-bvf-apks
+          path: dist/*
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.signed == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: slowt-bvf-apks
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/slowt-bvf-release.apk
+            dist/slowt-bvf-debug.apk
+            dist/SHA256SUMS.txt
+          generate_release_notes: true

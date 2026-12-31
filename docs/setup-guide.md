@@ -1,0 +1,21 @@
+# Setup guide
+
+## Backend
+
+Python 3.11+ is supported. Install dependencies from `backend/requirements.txt`, set a high-entropy `JWT_SECRET`, and run `python -m app` from `backend/`. SQLite is the local default. For PostgreSQL use `DATABASE_URL=postgresql+psycopg://user:password@host:5432/database`; provision the database first. SQLAlchemy creates missing tables at startup. `database/schema.sql` is the equivalent PostgreSQL schema.
+
+The service listens on port 8000. `GET /health` checks readiness. Do not expose the development SQLite database or use the development JWT fallback in production. Put the service behind HTTPS and configure secrets in the deployment environment.
+
+## Android
+
+Open `android/` in Android Studio (JDK 17; Android SDK 35). Set `API_BASE_URL` in `android/local.properties`, e.g. `API_BASE_URL=https://api.example.invalid`. For the emulator, `http://10.0.2.2:8000` reaches the host computer. Install the debug variant from Android Studio.
+
+Register or sign in from Settings. Then import screenshot candidates or add fixture details manually, confirm the date/time including its UTC offset, save, and request a prediction from Upcoming. Gallery text recognition runs on-device; camera capture is also supported. Store a production API URL with HTTPS.
+
+## Authorized provider feed
+
+Only configure a documented feed for which you have access rights. Set `AUTHORIZED_FEED_URL` and, if required, `AUTHORIZED_FEED_TOKEN`; the adapter uses one bounded HTTP GET per synchronization, sends bearer auth only when configured, does not follow redirects, and times out after 20 seconds. Provider limits and terms take precedence. No SportyBet access or data is bundled.
+
+## GitHub APK signing
+
+Create a dedicated Android release keystore outside the repository. Base64-encode its keystore file and add it as `ANDROID_KEYSTORE_BASE64`; add the keystore password, key alias, and key password as the other `ANDROID_*` Actions secrets. Never commit keystores or credentials. Push a version tag such as `v1.0.0` to trigger signed APK publication. Without these secrets, CI still emits debug and unsigned release build artifacts but does not publish an installable release asset.
