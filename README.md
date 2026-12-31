@@ -36,7 +36,9 @@ Gallery screenshots are OCR-processed on-device by ML Kit. The upload endpoint s
 
 The Android workflow builds debug APKs on pushes and pull requests. A signed release is published only on a version tag and only when signing secrets are present. Configure `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` in repository Actions secrets. See [installation](docs/installation.md).
 
-**Latest APK:** [Download slowt-bvf-release.apk](https://github.com/Slowtee-dot/slowt-bvf/releases/latest/download/slowt-bvf-release.apk) (available after a signed tagged build succeeds).
+**Installable test APK:** [Download slowt-bvf-debug.apk](https://github.com/Slowtee-dot/slowt-bvf/releases/download/v0.1.0-debug/slowt-bvf-debug.apk). This is signed with the CI debug key and is not a production release; configure a reachable backend in Settings.
+
+**Production APK:** [Download slowt-bvf-release.apk](https://github.com/Slowtee-dot/slowt-bvf/releases/latest/download/slowt-bvf-release.apk) after configuring signing secrets and publishing a successful signed version tag.
 
 ## License
 
